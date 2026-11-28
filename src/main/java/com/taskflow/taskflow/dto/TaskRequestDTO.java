@@ -2,20 +2,30 @@ package com.taskflow.taskflow.dto;
 
 import com.taskflow.taskflow.entity.Priority;
 import com.taskflow.taskflow.entity.Status;
+import java.time.LocalDate;
 
 import jakarta.validation.constraints.NotBlank;
+
+import jakarta.validation.constraints.NotNull;
+
+import jakarta.validation.constraints.Size;
 
 public class TaskRequestDTO {
 
     @NotBlank(message = "Title is required")
+    @Size(max = 100, message = "Title cannot exceed 100 characters")
     private String title;
 
     private String description;
 
     // Use enums instead of String
+    @NotNull(message = "Status is required")
     private Status status;
 
+    @NotNull(message = "Priority is required")
     private Priority priority;
+    
+    private LocalDate dueDate;
 
     // Getters & Setters
 
@@ -49,5 +59,13 @@ public class TaskRequestDTO {
 
     public void setPriority(Priority priority) {
         this.priority = priority;
+    }
+    
+    public LocalDate getDueDate() {
+        return dueDate;
+    }
+
+    public void setDueDate(LocalDate dueDate) {
+        this.dueDate = dueDate;
     }
 }

@@ -1,76 +1,104 @@
 package com.taskflow.taskflow.service;
 
-import com.taskflow.taskflow.dto.TaskResponseDTO;
 import com.taskflow.taskflow.entity.Task;
+import com.taskflow.taskflow.entity.User;
 import com.taskflow.taskflow.exception.TaskNotFoundException;
 import com.taskflow.taskflow.repository.TaskRepository;
+import com.taskflow.taskflow.repository.UserRepository;
+
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 
+import com.taskflow.taskflow.dto.TaskResponseDTO;
+
 @Service
 public class TaskService {
 
-    // Repository used to perform database operations
-    private final TaskRepository taskRepository;
+	private final TaskRepository taskRepository;
+	private final UserRepository userRepository;
 
-    // Constructor Injection (recommended by Spring)
-    public TaskService(TaskRepository taskRepository) {
-        this.taskRepository = taskRepository;
-    }
+	public TaskService(TaskRepository taskRepository, UserRepository userRepository) {
+		this.taskRepository = taskRepository;
+		this.userRepository = userRepository;
+	}
 
-    // Create a new task
-    public Task createTask(Task task) {
-        return taskRepository.save(task);
-    }
+	private TaskResponseDTO convertToDTO(Task task) {
 
-    // Fetch all tasks
-    public List<Task> getAllTasks() {
-        return taskRepository.findAll();
-    }
+		TaskResponseDTO dto = new TaskResponseDTO();
 
-    // Fetch task by ID
-    // Throws custom exception if task is not found
-    public Task getTaskById(Long id) {
-        return taskRepository.findById(id)
-                .orElseThrow(() ->
-                        new TaskNotFoundException(
-                                "Task not found with ID: " + id));
-    }
+		dto.setId(task.getId());
+		dto.setTitle(task.getTitle());
+		dto.setDescription(task.getDescription());
+		dto.setStatus(task.getStatus());
+		dto.setPriority(task.getPriority());
+		dto.setDueDate(task.getDueDate());
 
-    // Update an existing task
-    public Task updateTask(Long id, Task updatedTask) {
+		return dto;
+	}
 
-        // Reuse existing method to verify task exists
-        Task task = getTaskById(id);
+	// Find the authenticated user using JWT subject (email)
+	private User getUserByEmail(String email) {
+		return userRepository.findByEmail(email).orElseThrow(() -> new IllegalArgumentException("User not found"));
+	}
 
-        task.setTitle(updatedTask.getTitle());
-        task.setDescription(updatedTask.getDescription());
-        task.setStatus(updatedTask.getStatus());
-        task.setPriority(updatedTask.getPriority());
-        task.setDueDate(updatedTask.getDueDate());
+	// Create a task for the authenticated user
+	public TaskResponseDTO createTask(Task task, String email) {
 
-        return taskRepository.save(task);
-    }
+		User user = getUserByEmail(email);
+		task.setUser(user);
 
-    // Delete task after verifying it exists
-    public void deleteTask(Long id) {
+		Task savedTask = taskRepository.save(task);
 
-        Task task = getTaskById(id);
+		return convertToDTO(savedTask);
+	}
 
-        taskRepository.delete(task);
-    }
-    /*
-     * Convert Entity -> Response DTO
-     */
-    private TaskResponseDTO mapToDTO(Task task) {
+	// Fetch only the authenticated user's tasks
+	public List<TaskResponseDTO> getAllTasks(String email) {
 
-        TaskResponseDTO dto = new TaskResponseDTO();
+		User user = getUserByEmail(email);
 
-        dto.setId(task.getId());
-        dto.setTitle(task.getTitle());
-        dto.setStatus(task.getStatus());
+		return taskRepository.findAllByUserId(user.getId()).stream().map(this::convertToDTO).toList();
+	}
 
-        return dto;
-    }
+	// Internal method: fetch task only if it belongs to the authenticated user
+	private Task findTaskById(Long id, String email) {
+
+		User user = getUserByEmail(email);
+
+		return taskRepository.findByIdAndUserId(id, user.getId())
+				.orElseThrow(() -> new TaskNotFoundException("Task not found with ID: " + id));
+	}
+
+	// Fetch a task and return its response DTO
+	public TaskResponseDTO getTaskById(Long id, String email) {
+
+		Task task = findTaskById(id, email);
+
+		return convertToDTO(task);
+	}
+
+	// Update only the authenticated user's task
+	public TaskResponseDTO updateTask(Long id, Task updatedTask, String email) {
+
+		Task task = findTaskById(id, email);
+
+		task.setTitle(updatedTask.getTitle());
+		task.setDescription(updatedTask.getDescription());
+		task.setStatus(updatedTask.getStatus());
+		task.setPriority(updatedTask.getPriority());
+		task.setDueDate(updatedTask.getDueDate());
+
+		Task updated = taskRepository.save(task);
+
+		return convertToDTO(updated);
+	}
+
+	// Delete only the authenticated user's task
+	public void deleteTask(Long id, String email) {
+
+		Task task = findTaskById(id, email);
+
+		taskRepository.delete(task);
+	}
 }
