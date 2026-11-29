@@ -23,7 +23,6 @@ import com.taskflow.taskflow.entity.Priority;
 import static org.mockito.Mockito.verify;
 import java.util.List;
 
-import java.util.List;
 import com.taskflow.taskflow.dto.TaskResponseDTO;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -81,4 +80,23 @@ class TaskServiceTest {
     	
     	verify(taskRepository).findAllByUserId(1L);
     } 
+    
+    @Test
+    void getAllTasks_shouldReturnEmptyListWhenUserHasNoTasks() {
+    	User user = new User();
+
+    	user.setId(1L);
+    	user.setEmail("user1@example.com");
+
+    	when(userRepository.findByEmail("user1@example.com"))
+    	        .thenReturn(Optional.of(user));
+    	
+    	when(taskRepository.findAllByUserId(1L))
+        .thenReturn(List.of());
+    	
+    	List<TaskResponseDTO> result =
+    	        taskService.getAllTasks("user1@example.com");
+    	
+    	assertEquals(0, result.size());
+    }
 }
