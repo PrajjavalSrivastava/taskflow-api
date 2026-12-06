@@ -1,104 +1,121 @@
 package com.taskflow.taskflow.service;
 
+import com.taskflow.taskflow.client.UserServiceClient;
 import com.taskflow.taskflow.entity.Task;
 import com.taskflow.taskflow.entity.User;
 import com.taskflow.taskflow.exception.TaskNotFoundException;
 import com.taskflow.taskflow.repository.TaskRepository;
 import com.taskflow.taskflow.repository.UserRepository;
+import com.taskflow.taskflow.dto.TaskResponseDTO;
 
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 
-import com.taskflow.taskflow.dto.TaskResponseDTO;
-
 @Service
 public class TaskService {
 
-	private final TaskRepository taskRepository;
-	private final UserRepository userRepository;
+    private final TaskRepository taskRepository;
+    private final UserRepository userRepository;
+    private final UserServiceClient userServiceClient;
 
-	public TaskService(TaskRepository taskRepository, UserRepository userRepository) {
-		this.taskRepository = taskRepository;
-		this.userRepository = userRepository;
-	}
+    public TaskService(
+            TaskRepository taskRepository,
+            UserRepository userRepository,
+            UserServiceClient userServiceClient) {
 
-	private TaskResponseDTO convertToDTO(Task task) {
+        this.taskRepository = taskRepository;
+        this.userRepository = userRepository;
+        this.userServiceClient = userServiceClient;
+    }
 
-		TaskResponseDTO dto = new TaskResponseDTO();
+    private TaskResponseDTO convertToDTO(Task task) {
 
-		dto.setId(task.getId());
-		dto.setTitle(task.getTitle());
-		dto.setDescription(task.getDescription());
-		dto.setStatus(task.getStatus());
-		dto.setPriority(task.getPriority());
-		dto.setDueDate(task.getDueDate());
+        TaskResponseDTO dto = new TaskResponseDTO();
 
-		return dto;
-	}
+        dto.setId(task.getId());
+        dto.setTitle(task.getTitle());
+        dto.setDescription(task.getDescription());
+        dto.setStatus(task.getStatus());
+        dto.setPriority(task.getPriority());
+        dto.setDueDate(task.getDueDate());
 
-	// Find the authenticated user using JWT subject (email)
-	private User getUserByEmail(String email) {
-		return userRepository.findByEmail(email).orElseThrow(() -> new IllegalArgumentException("User not found"));
-	}
+        return dto;
+    }
 
-	// Create a task for the authenticated user
-	public TaskResponseDTO createTask(Task task, String email) {
+    // Find authenticated user using JWT subject (email)
+    private User getUserByEmail(String email) {
 
-		User user = getUserByEmail(email);
-		task.setUser(user);
+        return userRepository.findByEmail(email)
+                .orElseThrow(() ->
+                    new IllegalArgumentException("User not found"));
+    }
 
-		Task savedTask = taskRepository.save(task);
+    // DEMO: Call simulated external User Service
+    public String testUserServiceConnection(Long userId) {
 
-		return convertToDTO(savedTask);
-	}
+        return userServiceClient.getUser(userId);
+    }
 
-	// Fetch only the authenticated user's tasks
-	public List<TaskResponseDTO> getAllTasks(String email) {
+    // Create task for authenticated user
+    public TaskResponseDTO createTask(Task task, String email) {
 
-		User user = getUserByEmail(email);
+        User user = getUserByEmail(email);
+        task.setUser(user);
 
-		return taskRepository.findAllByUserId(user.getId()).stream().map(this::convertToDTO).toList();
-	}
+        Task savedTask = taskRepository.save(task);
 
-	// Internal method: fetch task only if it belongs to the authenticated user
-	private Task findTaskById(Long id, String email) {
+        return convertToDTO(savedTask);
+    }
 
-		User user = getUserByEmail(email);
+    // Fetch only authenticated user's tasks
+    public List<TaskResponseDTO> getAllTasks(String email) {
 
-		return taskRepository.findByIdAndUserId(id, user.getId())
-				.orElseThrow(() -> new TaskNotFoundException("Task not found with ID: " + id));
-	}
+        User user = getUserByEmail(email);
 
-	// Fetch a task and return its response DTO
-	public TaskResponseDTO getTaskById(Long id, String email) {
+        return taskRepository.findAllByUserId(user.getId())
+                .stream()
+                .map(this::convertToDTO)
+                .toList();
+    }
 
-		Task task = findTaskById(id, email);
+    private Task findTaskById(Long id, String email) {
 
-		return convertToDTO(task);
-	}
+        User user = getUserByEmail(email);
 
-	// Update only the authenticated user's task
-	public TaskResponseDTO updateTask(Long id, Task updatedTask, String email) {
+        return taskRepository.findByIdAndUserId(id, user.getId())
+                .orElseThrow(() ->
+                    new TaskNotFoundException(
+                        "Task not found with ID: " + id));
+    }
 
-		Task task = findTaskById(id, email);
+    public TaskResponseDTO getTaskById(Long id, String email) {
 
-		task.setTitle(updatedTask.getTitle());
-		task.setDescription(updatedTask.getDescription());
-		task.setStatus(updatedTask.getStatus());
-		task.setPriority(updatedTask.getPriority());
-		task.setDueDate(updatedTask.getDueDate());
+        Task task = findTaskById(id, email);
 
-		Task updated = taskRepository.save(task);
+        return convertToDTO(task);
+    }
 
-		return convertToDTO(updated);
-	}
+    public TaskResponseDTO updateTask(
+            Long id, Task updatedTask, String email) {
 
-	// Delete only the authenticated user's task
-	public void deleteTask(Long id, String email) {
+        Task task = findTaskById(id, email);
 
-		Task task = findTaskById(id, email);
+        task.setTitle(updatedTask.getTitle());
+        task.setDescription(updatedTask.getDescription());
+        task.setStatus(updatedTask.getStatus());
+        task.setPriority(updatedTask.getPriority());
+        task.setDueDate(updatedTask.getDueDate());
 
-		taskRepository.delete(task);
-	}
+        Task updated = taskRepository.save(task);
+
+        return convertToDTO(updated);
+    }
+
+    public void deleteTask(Long id, String email) {
+
+        Task task = findTaskById(id, email);
+
+        taskRepository.delete(task);
+    }
 }
