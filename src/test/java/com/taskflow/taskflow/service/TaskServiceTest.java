@@ -27,6 +27,8 @@ import com.taskflow.taskflow.dto.TaskResponseDTO;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import static org.mockito.ArgumentMatchers.any;
+   
 @ExtendWith(MockitoExtension.class)
 class TaskServiceTest {
 
@@ -118,7 +120,7 @@ class TaskServiceTest {
 		assertEquals("Practice unit testing", result.getDescription());
 		assertEquals(Status.IN_PROGRESS, result.getStatus());
 		assertEquals(Priority.HIGH, result.getPriority());
-
+		assertEquals(user, task.getUser());    
 		verify(userRepository).findByEmail("user1@example.com");
 		verify(taskRepository).save(task);
 	}
@@ -134,7 +136,7 @@ class TaskServiceTest {
 
 		Task task = new Task();
 		task.setId(101L);
-		task.setTitle("Learn JUnit");
+		task.setTitle("Learn JUnit");     
 		task.setDescription("Practice Mockito tests");
 		task.setStatus(Status.TODO);
 		task.setPriority(Priority.MEDIUM);
@@ -154,5 +156,42 @@ class TaskServiceTest {
 		verify(userRepository).findByEmail("user1@example.com");
 		verify(taskRepository).findByIdAndUserId(101L, 1L);
 	}
+	
+	@Test
+
+	void getTaskById_shouldReturnTask_whenTaskBelongsToUser() {
+
+	    User user = new User();
+
+	    user.setId(1L);
+
+	    Task task = new Task();
+
+	    task.setId(101L);
+
+	    task.setTitle("Prepare Java Interview");
+
+	    task.setDescription("Revise Core Java");
+
+	    when(userRepository.findByEmail("test@gmail.com"))
+
+	            .thenReturn(Optional.of(user));
+
+	    when(taskRepository.findByIdAndUserId(101L, 1L))
+
+	            .thenReturn(Optional.of(task));
+
+	    TaskResponseDTO response =
+
+	            taskService.getTaskById(101L, "test@gmail.com");
+
+	    assertEquals(101L, response.getId());
+
+	    assertEquals("Prepare Java Interview", response.getTitle());
+
+	    verify(taskRepository).findByIdAndUserId(101L, 1L);
+
+	}
+
 
 }
